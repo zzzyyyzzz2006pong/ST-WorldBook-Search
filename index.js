@@ -1,4 +1,4 @@
-// WorldBook Search 1.1 — character bindings and editor/transfer lorebook pickers.
+// WorldBook Search 1.1.1 — character bindings and editor/transfer lorebook pickers.
 (function () {
     'use strict';
 
@@ -177,7 +177,9 @@
                 action.className = 'wbs-result-action';
                 action.textContent = option.selected ? '✓ 当前' : '选择';
                 b.append(name, action);
-                b.addEventListener('click', () => {
+                b.addEventListener('click', event => {
+                    // Do not let a result click reach the host's outside-click handler.
+                    event.stopPropagation();
                     if (!select.isConnected || select.disabled || !select.contains(option) || option.disabled || option.closest('optgroup[disabled]')) return;
                     const changed = select.selectedIndex !== option.index;
                     select.selectedIndex = option.index;
@@ -222,7 +224,9 @@
             const close = document.createElement('button');
             close.type = 'button'; close.className = 'menu_button';
             close.textContent = '取消';
-            close.addEventListener('click', () => dialog.close());
+            // Focus a button on open so Android doesn't immediately show its IME.
+            close.autofocus = true;
+            close.addEventListener('click', event => { event.stopPropagation(); dialog.close(); });
             header.append(heading, close);
             const search = document.createElement('div');
             search.className = 'wbs-search-row';
@@ -247,6 +251,13 @@
                 trigger.setAttribute('aria-expanded', 'false');
                 if (trigger.isConnected) trigger.focus({preventScroll:true});
             });
+            // ST/TT close an unpinned drawer on html-level touchstart/mousedown
+            // outside the drawer. Native dialog top-layer placement must not
+            // separate its DOM ancestry from the owning editor or transfer popup.
+            // Stop bubbling only; scrolling, tapping and focus retain defaults.
+            for (const type of ['pointerdown','pointerup','touchstart','touchend','mousedown','mouseup','click']) {
+                current.addEventListener(type, event => event.stopPropagation());
+            }
             current.addEventListener('keydown', event => {
                 // Do not submit/cancel the host's move/copy popup when typing.
                 if (event.key === 'Enter' && event.target === input) event.preventDefault();
@@ -255,7 +266,7 @@
             });
             clear.addEventListener('click', () => { input.value = ''; limit = 60; render(); input.focus(); });
             input.addEventListener('input', () => { limit = 60; render(); results.scrollTop = 0; });
-            document.body.append(current);
+            select.parentElement.append(current);
             try { current.showModal(); }
             catch {
                 current.remove(); dialog = null; trigger.remove();
@@ -265,7 +276,10 @@
             trigger.setAttribute('aria-expanded', 'true');
             limit = 60;
             render();
-            input.focus({preventScroll:true});
+            close.focus({preventScroll:true});
+        }
+        for (const type of ['pointerdown','pointerup','touchstart','touchend','mousedown','mouseup']) {
+            trigger.addEventListener(type, event => event.stopPropagation());
         }
         trigger.addEventListener('click', event => { event.preventDefault(); event.stopPropagation(); open(); });
         select.addEventListener('change', render);
